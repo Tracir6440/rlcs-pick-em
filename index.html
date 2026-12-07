@@ -56,6 +56,45 @@
     </div>
   </div>
 
+  <!-- MODAL ÉDITION MATCH (ADMIN) -->
+  <div id="edit-match-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-rlCard border border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
+      <h3 class="text-xl font-bold text-white mb-1 flex items-center gap-2">
+        <i class="fa-solid fa-pen-to-square text-cyan-400"></i> Modifier le match
+      </h3>
+      <p class="text-xs text-gray-400 mb-4">Les pronostics et le score actuel seront conservés.</p>
+
+      <input type="hidden" id="edit-match-id">
+      <div class="space-y-3">
+        <div class="flex gap-2">
+          <div class="w-1/2">
+            <label class="block text-xs text-gray-400 mb-1">Équipe A</label>
+            <input type="text" id="edit-team-a" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+          </div>
+          <div class="w-1/2">
+            <label class="block text-xs text-gray-400 mb-1">Équipe B</label>
+            <input type="text" id="edit-team-b" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <div class="w-2/3">
+            <label class="block text-xs text-gray-400 mb-1">Phase</label>
+            <input type="text" id="edit-match-phase" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+          </div>
+          <div class="w-1/3">
+            <label class="block text-xs text-gray-400 mb-1">Format</label>
+            <input type="text" id="edit-match-format" placeholder="Bo5" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500">
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-gray-800">
+          <button onclick="closeEditMatchModal()" class="px-4 py-2 rounded-lg text-sm bg-gray-800 hover:bg-gray-700 text-gray-300 transition">Annuler</button>
+          <button onclick="saveEditMatch()" class="px-4 py-2 rounded-lg text-sm bg-cyan-600 hover:bg-cyan-500 font-bold text-white transition">Enregistrer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- HEADER -->
   <header class="bg-rlHeader border-b border-gray-800 sticky top-0 z-40 shadow-md">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row justify-between items-center gap-4">
@@ -139,12 +178,11 @@
     </section>
 
     <!-- SECTION CLASSEMENT -->
-<section id="sec-leaderboard" class="tab-content hidden">
-  <h2 class="text-2xl font-bold mb-4">Classement Général - Saison en cours</h2>
-  <div id="leaderboard-cards-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-    <!-- Les cartes des joueurs seront générées dynamiquement dans l'ordre des points -->
-  </div>
-</section>
+    <section id="sec-leaderboard" class="tab-content hidden">
+      <h2 class="text-2xl font-bold mb-4">Classement Général - Saison en cours</h2>
+      <div id="leaderboard-cards-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+      </div>
+    </section>
 
     <!-- SECTION HISTORIQUE -->
     <section id="sec-history" class="tab-content hidden">
@@ -246,7 +284,10 @@
               <input type="text" id="team-a" placeholder="Équipe A" class="w-1/2 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm">
               <input type="text" id="team-b" placeholder="Équipe B" class="w-1/2 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm">
             </div>
-            <input type="text" id="match-phase" placeholder="Phase (ex: Swiss R1, Finale...)" class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm">
+            <div class="flex gap-2">
+              <input type="text" id="match-phase" placeholder="Phase (ex: Swiss R1...)" class="w-2/3 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm">
+              <input type="text" id="match-format" placeholder="Bo5, Bo7..." value="Bo5" class="w-1/3 bg-gray-900 border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-center">
+            </div>
             <button onclick="addMatch()" class="w-full bg-blue-600 hover:bg-blue-500 font-bold py-2 rounded-lg text-sm mt-2">Ajouter le Match</button>
           </div>
         </div>
@@ -325,7 +366,15 @@
         const tMatches = (matches || []).filter(m => m.tournament_id === t.id).map(m => {
           const mPreds = { noah: '', nathan: '', liam: '' };
           (predictions || []).filter(p => p.match_id === m.id).forEach(p => { mPreds[p.user_name] = p.score_pred; });
-          return { id: m.id, phase: m.phase, teamA: m.team_a, teamB: m.team_b, realScore: m.real_score, predictions: mPreds };
+          return { 
+            id: m.id, 
+            phase: m.phase, 
+            format: m.format || 'Bo5',
+            teamA: m.team_a, 
+            teamB: m.team_b, 
+            realScore: m.real_score, 
+            predictions: mPreds 
+          };
         });
 
         const tGroups = (groups || []).filter(g => g.tournament_id === t.id).map(g => {
@@ -484,15 +533,66 @@
       const teamA = document.getElementById('team-a').value.trim();
       const teamB = document.getElementById('team-b').value.trim();
       const phase = document.getElementById('match-phase').value.trim() || 'Général';
+      const format = document.getElementById('match-format').value.trim() || 'Bo5';
 
       if (!tourneyId || !teamA || !teamB) return alert("Remplissez les équipes");
 
-      await db.from('matches').insert([{ tournament_id: tourneyId, phase, team_a: teamA, team_b: teamB }]);
+      await db.from('matches').insert([{ 
+        tournament_id: tourneyId, 
+        phase, 
+        format,
+        team_a: teamA, 
+        team_b: teamB 
+      }]);
       document.getElementById('team-a').value = '';
       document.getElementById('team-b').value = '';
       await loadTournaments();
       if (tourneySelect) tourneySelect.value = tourneyId;
       alert("Match ajouté !");
+    }
+
+    // --- FONCTIONS D'ÉDITION DE MATCH (ADMIN) ---
+    function openEditMatchModal(matchId) {
+      if (!isAdmin()) return;
+      let targetMatch = null;
+      tournaments.forEach(t => {
+        const found = t.matches.find(m => m.id === matchId);
+        if (found) targetMatch = found;
+      });
+      if (!targetMatch) return;
+
+      document.getElementById('edit-match-id').value = targetMatch.id;
+      document.getElementById('edit-team-a').value = targetMatch.teamA;
+      document.getElementById('edit-team-b').value = targetMatch.teamB;
+      document.getElementById('edit-match-phase').value = targetMatch.phase;
+      document.getElementById('edit-match-format').value = targetMatch.format || 'Bo5';
+
+      document.getElementById('edit-match-modal').classList.remove('hidden');
+    }
+
+    function closeEditMatchModal() {
+      document.getElementById('edit-match-modal').classList.add('hidden');
+    }
+
+    async function saveEditMatch() {
+      if (!isAdmin()) return;
+      const matchId = document.getElementById('edit-match-id').value;
+      const teamA = document.getElementById('edit-team-a').value.trim();
+      const teamB = document.getElementById('edit-team-b').value.trim();
+      const phase = document.getElementById('edit-match-phase').value.trim() || 'Général';
+      const format = document.getElementById('edit-match-format').value.trim() || 'Bo5';
+
+      if (!teamA || !teamB) return alert("Les noms des deux équipes sont obligatoires.");
+
+      await db.from('matches').update({
+        team_a: teamA,
+        team_b: teamB,
+        phase: phase,
+        format: format
+      }).eq('id', matchId);
+
+      closeEditMatchModal();
+      await loadTournaments();
     }
 
     async function deleteMatch(matchId) {
@@ -718,14 +818,15 @@
 
         return `
           <div class="bg-rlCard border border-gray-800 rounded-xl p-4 shadow-lg flex flex-col md:flex-row items-center justify-between gap-4">
-            <div class="flex items-center gap-3 w-full md:w-1/3">
+            <div class="flex items-center gap-2.5 flex-wrap w-full md:w-2/5">
               <span class="text-xs bg-gray-800 text-gray-400 px-2 py-1 rounded font-semibold border border-gray-700">${m.phase}</span>
+              <span class="text-xs bg-cyan-950/60 text-cyan-400 px-2 py-1 rounded font-bold border border-cyan-800/60 uppercase">${m.format}</span>
               <div class="font-bold text-base sm:text-lg">
                 <span class="text-white">${m.teamA}</span> <span class="text-xs text-gray-500">VS</span> <span class="text-white">${m.teamB}</span>
               </div>
             </div>
 
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2">
               <div class="flex items-center gap-2 bg-gray-900 px-3 py-1.5 rounded-lg border border-gray-800">
                 <span class="text-xs text-gray-400 font-bold">Résultat :</span>
                 <input type="text" placeholder="3-1" value="${m.realScore || ''}" 
@@ -735,7 +836,10 @@
               </div>
 
               ${isAdmin() ? `
-                <button onclick="deleteMatch('${m.id}')" class="text-gray-500 hover:text-rose-500 transition p-1.5">
+                <button onclick="openEditMatchModal('${m.id}')" class="text-gray-400 hover:text-cyan-400 transition p-1.5" title="Modifier les équipes ou le format">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button onclick="deleteMatch('${m.id}')" class="text-gray-500 hover:text-rose-500 transition p-1.5" title="Supprimer le match">
                   <i class="fa-solid fa-trash-can"></i>
                 </button>
               ` : ''}
@@ -774,44 +878,40 @@
     }
 
     function updateLeaderboard() {
-  const totals = calculateCurrentTotals();
-  const container = document.getElementById('leaderboard-cards-container');
-  if (!container) return;
+      const totals = calculateCurrentTotals();
+      const container = document.getElementById('leaderboard-cards-container');
+      if (!container) return;
 
-  // Configuration des joueurs
-  const players = [
-    { key: 'noah', name: 'Noah', isMaster: true },
-    { key: 'nathan', name: 'Nathan', isMaster: false },
-    { key: 'liam', name: 'Liam', isMaster: false }
-  ];
+      const players = [
+        { key: 'noah', name: 'Noah', isMaster: true },
+        { key: 'nathan', name: 'Nathan', isMaster: false },
+        { key: 'liam', name: 'Liam', isMaster: false }
+      ];
 
-  // Association des points et tri décroissant
-  const sortedPlayers = players.map(p => ({
-    ...p,
-    pts: totals[p.key] || 0
-  })).sort((a, b) => b.pts - a.pts);
+      const sortedPlayers = players.map(p => ({
+        ...p,
+        pts: totals[p.key] || 0
+      })).sort((a, b) => b.pts - a.pts);
 
-  // Médailles et bordures selon le rang
-  const rankBadges = ['🥇', '🥈', '🥉'];
-  const rankBorders = [
-    'border-yellow-500/50 shadow-yellow-500/10',
-    'border-gray-400/40',
-    'border-amber-700/40'
-  ];
+      const rankBadges = ['🥇', '🥈', '🥉'];
+      const rankBorders = [
+        'border-yellow-500/50 shadow-yellow-500/10',
+        'border-gray-400/40',
+        'border-amber-700/40'
+      ];
 
-  // Génération dynamique des cartes dans le bon ordre
-  container.innerHTML = sortedPlayers.map((p, index) => `
-    <div class="bg-rlCard border ${rankBorders[index] || 'border-gray-800'} rounded-2xl p-5 text-center relative overflow-hidden shadow-lg transition-all duration-300">
-      <div class="text-3xl mb-1">${rankBadges[index] || '🎮'}</div>
-      <div class="font-bold text-xl text-white">
-        ${p.name} ${p.isMaster ? '🥇' : ''}
-      </div>
-      <div class="text-3xl font-black text-cyan-400 mt-2">
-        ${p.pts} pts
-      </div>
-    </div>
-  `).join('');
-}
+      container.innerHTML = sortedPlayers.map((p, index) => `
+        <div class="bg-rlCard border ${rankBorders[index] || 'border-gray-800'} rounded-2xl p-5 text-center relative overflow-hidden shadow-lg transition-all duration-300">
+          <div class="text-3xl mb-1">${rankBadges[index] || '🎮'}</div>
+          <div class="font-bold text-xl text-white">
+            ${p.name} ${p.isMaster ? '🥇' : ''}
+          </div>
+          <div class="text-3xl font-black text-cyan-400 mt-2">
+            ${p.pts} pts
+          </div>
+        </div>
+      `).join('');
+    }
 
     function renderHistorySelect() {
       const select = document.getElementById('history-season-select');
